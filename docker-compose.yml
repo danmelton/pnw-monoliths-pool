@@ -34,3 +34,10 @@ services:
       - ./image_service/src:/app/src
     ports:
       - "127.0.0.1:5001:5001"
+  qr-code:
+    build: ./qr-code
+    command: ["node", "--watch-path=src", "src/index.ts"]
+    volumes:
+      - ./qr-code/src:/app/src
+    ports:
+      - "127.0.0.1:3003:3000"

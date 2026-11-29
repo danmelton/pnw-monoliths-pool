@@ -17,6 +17,7 @@
     pre { height: 360px; overflow: auto; margin: 0; padding: 1rem; }
     textarea[data-out="code"] { height: 360px; margin: 0; padding: 1rem; font-family: var(--pico-font-family-monospace); font-size: .875rem; white-space: pre; resize: vertical; }
     h6 button { padding: 0 .5rem; margin-left: .5rem; font-size: .75rem; }
+    img[data-out="image"] { display: block; margin-top: 1rem; max-width: 100%; image-rendering: pixelated; }
     .ok { color: var(--pico-ins-color); }
     .err { color: var(--pico-del-color); }
   </style>
@@ -34,6 +35,7 @@
     // 1. Write a request function in "Request functions" below. Copy
     //    getUsernames. Return { status, type, body }; type is the response's
     //    Content-Type and shows next to the status (leave it out to hide it).
+    //    Add image (a URL, e.g. from URL.createObjectURL) to show an image too.
     //
     // 2. Add an entry to SERVICES (below the functions):
     //      title      shown on the panel's heading
@@ -130,6 +132,37 @@
       return { status: res.status, type: res.headers.get('Content-Type'), body: result };
     }
 
+    // QR code generator: send text (and optionally size and format), get a PNG or SVG back.
+    // An image comes back as its type, size in bytes and pixels, and is shown under the
+    // response so you can scan it with a phone. GET also returns its URL. Errors come back as JSON.
+    async function getQrCode(text, size, format) {
+      const params = new URLSearchParams({ text });
+      if (size !== undefined) params.set('size', size);
+      if (format !== undefined) params.set('format', format);
+      const url = `${QR_CODE_URL}/qr-code?${params}`;
+      return { ...await describeQrResponse(await fetch(url)), url };
+    }
+
+    async function postQrCode(body) {
+      const res = await fetch(`${QR_CODE_URL}/qr-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return describeQrResponse(res);
+    }
+
+    async function describeQrResponse(res) {
+      const type = res.headers.get('Content-Type');
+      if (!res.ok) return { status: res.status, type, body: await res.json() };
+      const blob = await res.blob();
+      const img = new Image();
+      img.src = URL.createObjectURL(blob);
+      await img.decode();
+      // image: the page shows it under the response (see "Page wiring").
+      return { status: res.status, type, body: { bytes: blob.size, width: img.naturalWidth, height: img.naturalHeight }, image: img.src };
+    }
+
     const itemsCalls = urlName => `return callItems(${urlName}, 'GET', null, null)`;
 
     const SERVICES = [
@@ -214,6 +247,27 @@ return uploadImage();
 // Story 1: JSON records to CSV
 return exportCsv({ data: [{ date: '2026-11-01', exercise: 'Squat', reps: 10 }, { date: '2026-11-02', exercise: 'Bench Press', reps: 8 }] });`,
       },
+      {
+        title: 'QR code generator',
+        urlName: 'QR_CODE_URL',
+        url: 'http://localhost:3003',
+        functions: [getQrCode, postQrCode, describeQrResponse],
+        call: `// getQrCode(text, size, format): size 64 to 2048 (default 256), format 'png' or 'svg' (default png).
+// postQrCode({ text, size, format }) sends the same thing as JSON.
+
+// Story 1: SVG, and a 512 x 512 PNG
+// return getQrCode('https://example.com/orders/1234', undefined, 'svg');
+// return postQrCode({ text: 'https://example.com/orders/1234', size: 512 });
+
+// Story 2: each of these should come back 400 with its message
+// return getQrCode('');                                     // text is required
+// return postQrCode({ text: 'a'.repeat(2001) });            // text exceeds 2000 characters
+// return getQrCode('https://example.com', undefined, 'jpg'); // format must be one of: png, svg
+// return getQrCode('https://example.com', 32);              // size must be an integer between 64 and 2048
+
+// Story 1: a link with no options gives a 256 x 256 PNG. Paste the url into the address bar to scan it.
+return getQrCode('https://example.com/orders/1234');`,
+      },
     ];
 
     // ---- Page wiring (you shouldn't need to edit below here) ----
@@ -238,7 +292,7 @@ return exportCsv({ data: [{ date: '2026-11-01', exercise: 'Squat', reps: 10 }, {
         <summary></summary>
         <div class="grid">
           <section><h6>Code <button class="secondary outline" data-action="reset" title="Go back to the starting code">Reset</button></h6><textarea data-out="code" spellcheck="false"></textarea></section>
-          <section><h6>Response <span data-out="status"></span></h6><pre data-out="response">Press "Send request".</pre></section>
+          <section><h6>Response <span data-out="status"></span></h6><pre data-out="response">Press "Send request".</pre><img data-out="image" alt="Returned image" hidden></section>
         </div>
         <button data-action="run">Send request</button>`;
       panel.querySelector('summary').append(service.title, ' ');
@@ -249,12 +303,16 @@ return exportCsv({ data: [{ date: '2026-11-01', exercise: 'Squat', reps: 10 }, {
       const editor = $('[data-out="code"]');
       const status = $('[data-out="status"]');
       const response = $('[data-out="response"]');
+      const image = $('[data-out="image"]');
       const reset = () => { editor.value = startingCode(service); };
 
       // Runs the code in the editor and shows what it returns.
       async function run() {
         status.textContent = '…';
         status.className = '';
+        if (image.src) URL.revokeObjectURL(image.src);
+        image.hidden = true;
+        image.removeAttribute('src');
         try {
           const result = await new AsyncFunction(editor.value)();
           if (result && typeof result === 'object' && 'status' in result && 'body' in result) {
@@ -263,6 +321,11 @@ return exportCsv({ data: [{ date: '2026-11-01', exercise: 'Squat', reps: 10 }, {
             status.textContent = `${result.status}${type}`;
             status.className = result.status < 400 ? 'ok' : 'err';
             response.textContent = JSON.stringify(result.body, null, 2);
+            // A result with an image URL (e.g. from URL.createObjectURL) shows that image too.
+            if (result.image) {
+              image.src = result.image;
+              image.hidden = false;
+            }
           } else {
             status.textContent = 'returned';
             response.textContent = result === undefined ? 'undefined (add a return?)' : JSON.stringify(result, null, 2);

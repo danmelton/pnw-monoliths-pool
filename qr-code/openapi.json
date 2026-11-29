@@ -1,0 +1,62 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "qr-code",
+    "version": "1.0.0",
+    "description": "Turns text or a link into a QR code image (PNG or SVG). Stateless: nothing is stored, and the same input always gives the same bytes."
+  },
+  "paths": {
+    "/qr-code": {
+      "get": {
+        "operationId": "get_qr_code",
+        "summary": "Generate a QR code (query string; works as an <img src>)",
+        "parameters": [
+          { "name": "text", "in": "query", "required": true, "description": "The text or link to encode, 1 to 2000 characters", "schema": { "type": "string", "minLength": 1, "maxLength": 2000 } },
+          { "name": "size", "in": "query", "required": false, "description": "Width and height of the image in pixels", "schema": { "type": "integer", "minimum": 64, "maximum": 2048, "default": 256 } },
+          { "name": "format", "in": "query", "required": false, "description": "Image format (case-insensitive)", "schema": { "type": "string", "enum": ["png", "svg"], "default": "png" } }
+        ],
+        "responses": { "200": { "$ref": "#/components/responses/Image" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      },
+      "post": {
+        "operationId": "post_qr_code",
+        "summary": "Generate a QR code (JSON body)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QrRequest" } } }
+        },
+        "responses": { "200": { "$ref": "#/components/responses/Image" }, "400": { "$ref": "#/components/responses/BadRequest" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "QrRequest": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "The text or link to encode" },
+          "size": { "type": "integer", "minimum": 64, "maximum": 2048, "default": 256, "description": "Width and height in pixels" },
+          "format": { "type": "string", "enum": ["png", "svg"], "default": "png" }
+        },
+        "required": ["text"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": { "detail": { "type": "string" } },
+        "required": ["detail"]
+      }
+    },
+    "responses": {
+      "Image": {
+        "description": "The QR code, exactly size x size pixels",
+        "content": {
+          "image/png": { "schema": { "type": "string", "format": "binary" } },
+          "image/svg+xml": { "schema": { "type": "string" } }
+        }
+      },
+      "BadRequest": {
+        "description": "The request was invalid: text missing or over 2000 characters, format not png or svg, size not an integer from 64 to 2048, or text too dense for the size asked for",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}
