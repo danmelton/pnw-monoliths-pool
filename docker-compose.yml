@@ -48,3 +48,20 @@ services:
       - ./comment-scanner/src:/app/src
     ports:
       - "127.0.0.1:3004:3000"
+  text-table-formatter:
+    build: ../text-table-formatter
+    command: ["uvicorn", "main:app", "--reload", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ../text-table-formatter:/app
+    ports:
+      - "127.0.0.1:4003:8000"
+  email-notification-sender:
+    build: ../email-notification-sender
+    command: ["uvicorn", "main:app", "--reload", "--host", "0.0.0.0", "--port", "8000"]
+    volumes: 
+      - ../email-notification-sender:/app
+    ports:
+      - "127.0.0.1:4004:8000"
+    env_file:
+      - path: ../email-notification-sender/.env
+        required: false
