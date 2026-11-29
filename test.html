@@ -163,6 +163,16 @@
       return { status: res.status, type, body: { bytes: blob.size, width: img.naturalWidth, height: img.naturalHeight }, image: img.src };
     }
 
+    // Comment scanner: POST a comment, get back { allowed, reason }.
+    async function scanComment(comment) {
+      const res = await fetch(`${COMMENT_SCANNER_URL}/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ comment }),
+      });
+      return { status: res.status, type: res.headers.get('Content-Type'), body: await res.json() };
+    }
+
     const itemsCalls = urlName => `return callItems(${urlName}, 'GET', null, null)`;
 
     const SERVICES = [
@@ -267,6 +277,31 @@ return exportCsv({ data: [{ date: '2026-11-01', exercise: 'Squat', reps: 10 }, {
 
 // Story 1: a link with no options gives a 256 x 256 PNG. Paste the url into the address bar to scan it.
 return getQrCode('https://example.com/orders/1234');`,
+      },
+      {
+        title: 'Comment scanner',
+        urlName: 'COMMENT_SCANNER_URL',
+        url: 'http://localhost:3004',
+        functions: [scanComment],
+        call: `// Story 1: a blocked word gives { allowed: false, reason: 'profanity' }
+// return scanComment('This bag is shit');
+
+// Story 1: an insult or threat at a person gives { allowed: false, reason: 'harassment' }
+// return scanComment("you're a worthless idiot");
+
+// Story 2: disguised words are still blocked
+// return scanComment('$h1t');
+// return scanComment('i.d.i.o.t');
+
+// Story 2: clean words with a blocked word inside them are allowed
+// return scanComment('I live in Scunthorpe and love classic bags');
+
+// 400: comment is required / comment exceeds 2000 characters
+// return scanComment('');
+// return scanComment('a'.repeat(2001));
+
+// Story 1: a clean comment gives { allowed: true, reason: null }
+return scanComment('Love this bag, is the strap original?');`,
       },
     ];
 

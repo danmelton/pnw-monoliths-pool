@@ -100,6 +100,7 @@ Test.html contains a simple crud viewer for each service. Open test.html to add 
 - Username Generator: Jacob, Christina, Dan
 - CSV Exporter: Russell, Jacob
 - QR Code Generator: Dan
+- Comment Scanner: Dan
 
 
 #### Project Docs

@@ -41,3 +41,10 @@ services:
       - ./qr-code/src:/app/src
     ports:
       - "127.0.0.1:3003:3000"
+  comment-scanner:
+    build: ./comment-scanner
+    command: ["node", "--watch-path=src", "src/index.ts"]
+    volumes:
+      - ./comment-scanner/src:/app/src
+    ports:
+      - "127.0.0.1:3004:3000"

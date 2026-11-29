@@ -1,0 +1,54 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "comment-scanner",
+    "version": "1.0.0",
+    "description": "Checks a comment before it's published: allowed, or blocked for profanity or harassment. Stateless: nothing is stored."
+  },
+  "paths": {
+    "/scan": {
+      "post": {
+        "operationId": "scan_comment",
+        "summary": "Scan one comment",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ScanRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The verdict. reason is null when the comment is allowed.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Verdict" } } }
+          },
+          "400": {
+            "description": "comment is missing, empty, not a string or over 2000 characters, or the body isn't a JSON object",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ScanRequest": {
+        "type": "object",
+        "properties": {
+          "comment": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "The comment's text" }
+        },
+        "required": ["comment"]
+      },
+      "Verdict": {
+        "type": "object",
+        "properties": {
+          "allowed": { "type": "boolean" },
+          "reason": { "type": ["string", "null"], "enum": ["profanity", "harassment", null], "description": "Why it was blocked: harassment wins when a comment has both" }
+        },
+        "required": ["allowed", "reason"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": { "detail": { "type": "string" } },
+        "required": ["detail"]
+      }
+    }
+  }
+}
